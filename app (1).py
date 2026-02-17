@@ -12,7 +12,8 @@ from datetime import timedelta
 # --------------------------------------------------------------------------------
 # 1. 페이지 설정 및 권한 제어
 # --------------------------------------------------------------------------------
-st.set_page_config(page_title="SKBS Sales Report", layout="wide", initial_sidebar_state="expanded")
+# [수정] 타이틀을 LG Chem으로 변경
+st.set_page_config(page_title="LG Chem Sales Report", layout="wide", initial_sidebar_state="expanded")
 
 params = st.query_params
 is_edit_mode = params.get("mode") == "edit"
@@ -29,7 +30,8 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-st.title("📊 SKBS Sales Report")
+# [수정] 메인 타이틀 변경
+st.title("📊 LG Chem Sales Report")
 
 # [수정사항 1] 공유 URL 길이를 줄이기 위해 전체 선택 시 'all'로 축약하는 로직 추가
 def get_p(key, default, df_full=None, col=None):
@@ -105,8 +107,10 @@ def load_data_from_drive(file_id):
         df['수량'] = pd.to_numeric(df.get('수량', 0), errors='coerce').fillna(0).astype(np.int32)
         
         def classify_channel(group):
-            online_list = ['B2B', 'B2B(W)', 'SAP', '의사회원']
+            # [참고] LG화학 데이터의 거래처그룹 명칭에 맞춰 자동 분류됨
+            online_list = ['B2B', 'B2B(W)', 'SAP', '의사회원', '팜스넷', '온라인몰']
             return 'online' if group in online_list else ('offline' if group == 'SDP' else '기타')
+        
         if '거래처그룹' in df.columns: df['판매채널'] = df['거래처그룹'].apply(classify_channel)
         
         for col in ['거래처명', '제품명', '제품군', '진료과', '지역']:
@@ -119,7 +123,7 @@ def load_data_from_drive(file_id):
     return df
 
 # --------------------------------------------------------------------------------
-# 3. [SK분석 기본 폼] 분석 함수 정의
+# 3. [SK분석 기본 폼] 분석 함수 정의 (로직 변경 없음)
 # --------------------------------------------------------------------------------
 
 def render_smart_overview(df_curr, df_raw):
@@ -313,7 +317,8 @@ def classify_customers(df, target_year):
 # --------------------------------------------------------------------------------
 # 4. 필터 및 실행
 # --------------------------------------------------------------------------------
-DRIVE_FILE_ID = "1lFGcQST27rBuUaXcuOJ7yRnMlQWGyxfr"
+# [수정] LG화학 구글 드라이브 파일 ID 반영
+DRIVE_FILE_ID = "1fKs2FLZI_FOJWJaFXQi9GpNsegzUYiAQ"
 df_raw = load_data_from_drive(DRIVE_FILE_ID)
 if df_raw.empty: st.stop()
 
@@ -338,7 +343,8 @@ if is_edit_mode:
         sel_products = st.multiselect("제품명", sorted(df_raw['제품명'].unique()), default=sel_products)
         st.markdown("---")
         if st.button("🔗 뷰어용 공유 링크 생성"):
-            base_url = "https://skbs-sales-2026-cbktkdtxsyrfzfrihefs2h.streamlit.app/" 
+            # [수정] LG화학 새로운 도메인 주소 반영
+            base_url = "https://lgchem-sales-2026-xcbo36rfcmn3hd6xfqup5t.streamlit.app/" 
             # [수정사항 1 반영] 전체 선택인 경우 'all'로 축약
             cat_p = "all" if len(sel_cats) == len(df_raw['제품군'].unique()) else "&cat=".join([urllib.parse.quote(val) for val in sel_cats])
             prod_p = "all" if len(sel_products) == len(df_raw['제품명'].unique()) else "&prod=".join([urllib.parse.quote(val) for val in sel_products])
@@ -353,7 +359,7 @@ df_final = df_raw[
 ]
 
 # --------------------------------------------------------------------------------
-# 5. 메인 탭 구성
+# 5. 메인 탭 구성 (로직 변경 없음)
 # --------------------------------------------------------------------------------
 tab1, tab2, tab3, tab4, tab5 = st.tabs(["📊 1. Overview", "🏆 2. 매출 상위 거래처 & 이탈 관리", "🔄 3. 재유입 분석", "🗺️ 4. 지역 분석", "📦 5. 제품 분석"])
 
@@ -540,7 +546,6 @@ with tab5:
             acc_B = set(df_final[df_final['제품명'] == p_stats.iloc[1]['제품명']]['거래처명'].unique())
             st.write(f"• **교차 판매 기회:** 주력 제품인 **{p_stats.iloc[0]['제품명']}** 사용처 중 **{p_stats.iloc[1]['제품명']}**를 쓰지 않는 타겟 **{len(acc_A - acc_B)}처**를 확보했습니다.")
 
-    # [수정사항 3 반영] 📦 제품별 판매 현황 제목 아래로 그래프 이동
     st.markdown("### 📦 제품별 판매 현황")
     c_p1, c_p2 = st.columns(2)
     with c_p1: st.plotly_chart(px.bar(p_stats, x='Sales', y='제품명', orientation='h', title="제품별 매출 현황", color='Sales'), use_container_width=True)
@@ -555,5 +560,3 @@ with tab5:
     if len(ev_p_v.selection.rows) > 0:
         sel_p_v = p_main_v.iloc[ev_p_v.selection.rows[0]]['제품명']
         st.dataframe(df_final[df_final['제품명'] == sel_p_v].groupby('거래처명').agg({'매출액': 'sum'}).reset_index().sort_values('매출액', ascending=False).style.format({'매출액': '{:,.1f} 백만원'}), use_container_width=True)
-
-
